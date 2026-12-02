@@ -2,6 +2,13 @@
 
 A responsive dashboard prototype for a neonatal monitoring concept. Open `index.html` directly in a browser to run the local demo; it requires no install or build step.
 
+## Public demos
+
+- [NeoGuardian overview demo](https://roobeshwar2007-art.github.io/neoguardian-nicu-demo/)
+- [Detailed dashboard demo](https://roobeshwar2007-art.github.io/neoguardian-nicu-demo/neoguardian-dashboard/)
+
+The detailed dashboard is a frontend-only concept preview. Its waveforms, readings, sensor/controller states, risk scores, failover behavior, and records are synthetic; its threshold-based score examples are not a trained or clinically validated model. The ECG-style trace is illustrative and is not connected to an ECG sensor.
+
 ## Demo behavior
 
 - Five numeric readings update with synthetic sample values; use **Pause demo** to freeze them.

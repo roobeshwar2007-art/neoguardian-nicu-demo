@@ -63,6 +63,7 @@
     .help-card-title { margin: 0 0 5px; font-size: 12px; font-weight: 680; }
     .help-card p { margin: 0 0 12px; color: var(--muted); font-size: 11px; line-height: 1.5; }
     .help-link { color: var(--teal-dark); font-size: 11px; font-weight: 650; }
+    .help-link + .help-link { display: block; margin-top: 7px; }
     .profile { display: flex; align-items: center; gap: 10px; margin: 19px 2px 0; padding: 14px 7px 0; border-top: 1px solid var(--line); }
     .avatar { display: grid; width: 33px; height: 33px; place-items: center; border-radius: 50%; color: #486173; background: #e6edf2; font-size: 11px; font-weight: 700; }
     .profile-name { font-size: 11px; font-weight: 650; }
@@ -309,7 +310,7 @@
         <a class="nav-link" href="#activity"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12h3l2-6 4 12 2-6h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Activity</span></a>
       </nav>
       <div class="sidebar-bottom">
-        <div class="help-card"><p class="help-card-title">Prototype preview</p><p>All readings on this screen are simulated for demonstration.</p><a class="help-link" href="#disclaimer">About this demo →</a></div>
+        <div class="help-card"><p class="help-card-title">Prototype preview</p><p>All readings on this screen are simulated for demonstration.</p><a class="help-link" href="#disclaimer">About this demo →</a><a class="help-link" href="./neoguardian-dashboard/">Open detailed dashboard →</a></div>
         <div class="profile"><div class="avatar" aria-hidden="true">DC</div><div><div class="profile-name">Demo Clinician</div><div class="profile-role">NICU care team</div></div></div>
       </div>
     </aside>

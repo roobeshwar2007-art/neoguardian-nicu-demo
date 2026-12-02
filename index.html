@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5f8fa">
+  <meta name="description" content="NeoGuardian NICU monitoring prototype demonstration dashboard.">
+  <title>NeoGuardian — NICU Monitor Demo</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #182b3d;
+      --muted: #718295;
+      --line: #e7edf1;
+      --surface: #fff;
+      --canvas: #f5f8fa;
+      --teal: #0e9b91;
+      --teal-dark: #087c75;
+      --teal-soft: #e8f7f5;
+      --blue: #6388ed;
+      --blue-soft: #eef2ff;
+      --amber: #d89627;
+      --amber-soft: #fff6e6;
+      --red: #d96b70;
+      --shadow: 0 8px 26px rgba(32, 57, 78, .045);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--canvas); color: var(--ink); }
+    button, select { font: inherit; }
+    button { cursor: pointer; }
+    a { color: inherit; text-decoration: none; }
+    .app { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      position: fixed; inset: 0 auto 0 0; z-index: 4; display: flex; width: 238px;
+      flex-direction: column; padding: 27px 17px 19px; background: #fff;
+      border-right: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 10px 32px; }
+    .brand-mark {
+      display: grid; width: 38px; height: 38px; place-items: center; border-radius: 12px;
+      color: #fff; background: linear-gradient(145deg, #18b6a8, #07867f);
+      box-shadow: 0 5px 12px rgba(14, 155, 145, .2);
+    }
+    .brand-mark svg { width: 22px; height: 22px; }
+    .brand-name { font-size: 17px; font-weight: 750; letter-spacing: -.55px; }
+    .brand-name span { color: var(--teal); }
+    .brand-caption { margin-top: 2px; color: #94a1ad; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+    .nav-label { padding: 0 12px 10px; color: #9aa8b4; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .nav { display: grid; gap: 5px; }
+    .nav-link {
+      display: flex; min-height: 43px; align-items: center; gap: 12px; padding: 0 12px;
+      border-radius: 9px; color: #748596; font-size: 13px; font-weight: 550; transition: .18s ease;
+    }
+    .nav-link:hover { color: var(--ink); background: #f5f8fa; }
+    .nav-link.active { color: var(--teal-dark); background: var(--teal-soft); font-weight: 650; }
+    .nav-link svg { width: 17px; height: 17px; flex: 0 0 auto; }
+    .nav-count { margin-left: auto; padding: 2px 7px; border-radius: 9px; color: #b57918; background: #fff0d4; font-size: 10px; }
+    .sidebar-bottom { margin-top: auto; }
+    .help-card { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcfd; }
+    .help-card-title { margin: 0 0 5px; font-size: 12px; font-weight: 680; }
+    .help-card p { margin: 0 0 12px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .help-link { color: var(--teal-dark); font-size: 11px; font-weight: 650; }
+    .profile { display: flex; align-items: center; gap: 10px; margin: 19px 2px 0; padding: 14px 7px 0; border-top: 1px solid var(--line); }
+    .avatar { display: grid; width: 33px; height: 33px; place-items: center; border-radius: 50%; color: #486173; background: #e6edf2; font-size: 11px; font-weight: 700; }
+    .profile-name { font-size: 11px; font-weight: 650; }
+    .profile-role { margin-top: 2px; color: #91a0ad; font-size: 10px; }
+    .main { width: calc(100% - 238px); max-width: 1800px; margin-left: 238px; padding: 25px clamp(22px, 3.2vw, 52px) 36px; }
+
+    .topbar { display: flex; min-height: 43px; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 27px; }
+    .crumbs { color: #8a98a6; font-size: 12px; }
+    .crumbs strong { color: #43566a; font-weight: 600; }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    .demo-pill { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid #f2dfbd; border-radius: 20px; color: #a6721d; background: #fffaf0; font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+    .demo-dot { width: 6px; height: 6px; border-radius: 50%; background: #e5a436; }
+    .simulation-control { display: inline-flex; height: 35px; align-items: center; gap: 7px; padding: 0 10px; border: 1px solid #d8e9e7; border-radius: 9px; color: #24756f; background: #fff; font-size: 10px; font-weight: 650; white-space: nowrap; transition: .18s ease; }
+    .simulation-control:hover { border-color: #9accc7; background: #f3fbfa; }
+    .simulation-control svg { width: 13px; height: 13px; }
+    .simulation-control[aria-pressed="false"] { border-color: #eddfc5; color: #987234; background: #fffcf6; }
+    .simulation-paused .metric-icon.heart svg,
+    .simulation-paused .metric-icon.oxygen::after,
+    .simulation-paused .metric-icon.oxygen svg,
+    .simulation-paused .metric-icon.breath svg,
+    .simulation-paused .chart-status > span:first-child { animation-play-state: paused; }
+    .icon-button { display: grid; width: 35px; height: 35px; place-items: center; border: 1px solid var(--line); border-radius: 10px; color: #78899a; background: #fff; }
+    .icon-button svg { width: 16px; height: 16px; }
+
+    .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 20px; }
+    .eyebrow { margin-bottom: 7px; color: var(--teal); font-size: 10px; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(23px, 2.4vw, 30px); font-weight: 680; letter-spacing: -.8px; }
+    .subtitle { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+    .heading-tools { display: flex; align-items: center; gap: 8px; }
+    .select-wrap { position: relative; }
+    .select-wrap select, .range-select {
+      height: 37px; padding: 0 33px 0 11px; appearance: none; border: 1px solid var(--line);
+      border-radius: 9px; color: #42566a; background: #fff; font-size: 11px; font-weight: 600;
+    }
+    .select-wrap:after { position: absolute; top: 12px; right: 12px; width: 7px; height: 7px; border-right: 1.5px solid #8292a1; border-bottom: 1.5px solid #8292a1; content: ""; pointer-events: none; transform: rotate(45deg); }
+    .date-chip { display: flex; height: 37px; align-items: center; gap: 7px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; color: #607387; background: #fff; font-size: 11px; }
+    .date-chip svg { width: 14px; height: 14px; color: #8292a1; }
+
+    .patient-banner {
+      position: relative; display: flex; overflow: hidden; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 15px;
+      padding: 17px 19px; border: 1px solid rgba(17, 72, 81, .12); border-radius: 14px; color: #fff;
+      background: radial-gradient(circle at 86% 20%, rgba(84, 212, 194, .19), transparent 25%), linear-gradient(112deg, #17384c 0%, #16515b 62%, #137d75 100%);
+      box-shadow: 0 12px 28px rgba(27, 77, 84, .13);
+    }
+    .patient-banner::after { position: absolute; top: -108px; right: 13%; width: 230px; height: 230px; border: 1px solid rgba(255, 255, 255, .09); border-radius: 50%; box-shadow: 0 0 0 25px rgba(255, 255, 255, .025), 0 0 0 55px rgba(255, 255, 255, .02); content: ""; pointer-events: none; }
+    .patient-main, .patient-tags { position: relative; z-index: 1; }
+    .patient-main { display: flex; align-items: center; gap: 13px; }
+    .baby-icon { display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid rgba(255, 255, 255, .21); border-radius: 12px; color: #d7fcf4; background: rgba(255, 255, 255, .12); }
+    .baby-icon svg { width: 22px; height: 22px; }
+    .patient-name { color: #fff; font-size: 14px; font-weight: 700; }
+    .patient-meta { margin-top: 4px; color: rgba(237, 250, 249, .72); font-size: 11px; }
+    .patient-tags { display: flex; align-items: center; gap: 8px; }
+    .soft-tag { padding: 6px 9px; border-radius: 7px; color: #6b7d8f; background: #f3f6f8; font-size: 10px; }
+    .connected-tag { display: inline-flex; align-items: center; gap: 6px; color: #11877e; background: #e9f7f4; }
+    .patient-banner .soft-tag { border: 1px solid rgba(255, 255, 255, .13); color: rgba(248, 255, 255, .84); background: rgba(255, 255, 255, .09); }
+    .patient-banner .connected-tag { border-color: rgba(124, 234, 213, .24); color: #a4f0e2; background: rgba(39, 183, 157, .14); }
+    .connected-tag span { width: 6px; height: 6px; border-radius: 50%; background: #17a999; box-shadow: 0 0 0 3px #d5f1ed; }
+
+    .metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 13px; margin-bottom: 14px; }
+    .metric-card { position: relative; min-width: 0; overflow: hidden; padding: 15px 16px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); animation: card-enter .55s both; transition: transform .2s ease, box-shadow .2s ease; }
+    .metric-card::before { position: absolute; top: 0; left: 16px; width: 35px; height: 2px; border-radius: 0 0 3px 3px; background: linear-gradient(90deg, #24b3a5, #9be0d8); content: ""; opacity: .8; }
+    .metric-card:nth-child(2) { animation-delay: .07s; }
+    .metric-card:nth-child(3) { animation-delay: .14s; }
+    .metric-card:nth-child(4) { animation-delay: .21s; }
+    .metric-card:nth-child(5) { animation-delay: .28s; }
+    .metric-card:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(32, 57, 78, .085); }
+    .metric-top { display: flex; align-items: center; justify-content: space-between; }
+    .metric-label { color: #78899a; font-size: 11px; font-weight: 550; }
+    .metric-icon { position: relative; isolation: isolate; display: grid; width: 29px; height: 29px; place-items: center; border-radius: 9px; }
+    .metric-icon svg { position: relative; z-index: 1; width: 15px; height: 15px; }
+    .metric-icon.heart { color: #d77483; background: #fff0f2; }
+    .metric-icon.oxygen { color: #6788e5; background: #eff2ff; }
+    .metric-icon.temp { color: #dc9a3e; background: #fff6e8; }
+    .metric-icon.breath { color: #18a195; background: #eaf8f5; }
+    .metric-icon.weight { color: #8a73c9; background: #f3efff; }
+    .metric-icon.heart svg { animation: heart-beat 1.15s ease-in-out infinite; transform-origin: center; }
+    .metric-icon.oxygen::after { position: absolute; z-index: 0; inset: 3px; border: 1px solid rgba(103, 136, 229, .38); border-radius: 7px; content: ""; animation: oxygen-ripple 2.4s ease-out infinite; }
+    .metric-icon.oxygen svg { animation: oxygen-float 2.4s ease-in-out infinite; }
+    .metric-icon.breath svg { animation: gentle-breathe 3s ease-in-out infinite; transform-origin: center; }
+    .metric-reading { display: flex; align-items: baseline; gap: 6px; margin-top: 10px; }
+    .metric-value { font-size: 27px; font-weight: 680; letter-spacing: -1px; }
+    .metric-value.reading-update { animation: reading-update .65s ease-out; }
+    .metric-unit { color: #8998a5; font-size: 11px; }
+    .metric-foot { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: #8b9aa7; font-size: 10px; }
+    .metric-state { display: inline-flex; align-items: center; gap: 4px; color: #168a7d; font-weight: 600; }
+    .metric-state svg { width: 11px; height: 11px; }
+
+    .content-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(280px, .92fr); gap: 14px; }
+    .panel { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: var(--shadow); }
+    .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 17px 0; }
+    .panel-title { margin: 0; font-size: 13px; font-weight: 680; letter-spacing: -.15px; }
+    .panel-subtitle { margin: 4px 0 0; color: #91a0ad; font-size: 10px; }
+    .chart-legend { display: flex; gap: 13px; margin-top: 16px; padding-left: 17px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; color: #718295; font-size: 10px; }
+    .legend-line { width: 13px; height: 2px; border-radius: 2px; }
+    .chart-wrap { height: 200px; padding: 8px 14px 0; }
+    .chart-wrap svg { display: block; width: 100%; height: 100%; overflow: visible; }
+    .trend-line { stroke-dasharray: 1000; stroke-dashoffset: 1000; animation: trend-reveal 1.8s cubic-bezier(.22,.7,.25,1) forwards; }
+    .trend-line-1 { animation-delay: .12s; }
+    .trend-line-2 { animation-delay: .24s; }
+    .trend-marker-halo { opacity: .16; }
+    .chart-footer { display: flex; align-items: center; justify-content: space-between; padding: 4px 17px 14px; color: #94a1ad; font-size: 9px; }
+    .chart-status { display: flex; align-items: center; gap: 5px; color: #718295; }
+    .chart-status > span:first-child { width: 5px; height: 5px; flex: 0 0 auto; border-radius: 50%; background: #18a999; box-shadow: 0 0 0 3px rgba(24, 169, 153, .11); animation: status-pulse 2s ease-out infinite; }
+
+    .risk-panel { padding-bottom: 14px; }
+    .risk-headline { display: flex; align-items: center; gap: 7px; }
+    .prototype-label { padding: 4px 6px; border-radius: 5px; color: #9c752e; background: #fff6e5; font-size: 8px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+    .risk-intro { margin: 12px 17px 11px; padding: 10px 11px; border-radius: 8px; color: #768696; background: #f7f9fa; font-size: 10px; line-height: 1.5; }
+    .risk-list { display: grid; gap: 8px; padding: 0 17px; }
+    .risk-row { display: flex; align-items: center; gap: 9px; }
+    .risk-symbol { display: grid; width: 28px; height: 28px; flex: 0 0 auto; place-items: center; border-radius: 8px; color: #7189d3; background: #f0f3ff; font-size: 11px; font-weight: 700; }
+    .risk-name { min-width: 0; flex: 1; color: #506477; font-size: 10px; font-weight: 550; }
+    .risk-level { min-width: 54px; text-align: right; color: #198a7b; font-size: 10px; font-weight: 700; }
+    .risk-level.monitor { color: #bf8524; }
+    .risk-track { width: 49px; height: 4px; overflow: hidden; border-radius: 8px; background: #edf1f3; }
+    .risk-fill { height: 100%; border-radius: inherit; background: #34b39f; }
+    .risk-fill.monitor { background: #e6b24e; }
+
+    .ecg-panel { margin-top: 14px; padding-bottom: 13px; }
+    .ecg-heading { display: flex; align-items: center; gap: 8px; }
+    .ecg-input-badge { padding: 5px 8px; border: 1px solid #f0dfc0; border-radius: 6px; color: #986d24; background: #fff9ee; font-size: 8px; font-weight: 750; letter-spacing: .06em; white-space: nowrap; }
+    .ecg-wrap { height: 132px; margin: 14px 17px 0; overflow: hidden; border: 1px solid #f1e7eb; border-radius: 9px; background-color: #fffafb; background-image: linear-gradient(rgba(216, 112, 137, .085) 1px, transparent 1px), linear-gradient(90deg, rgba(216, 112, 137, .085) 1px, transparent 1px), linear-gradient(rgba(216, 112, 137, .035) 1px, transparent 1px), linear-gradient(90deg, rgba(216, 112, 137, .035) 1px, transparent 1px); background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px; }
+    .ecg-wrap svg { display: block; width: 100%; height: 100%; }
+    .ecg-line { stroke-dasharray: 1000; stroke-dashoffset: 1000; animation: trend-reveal 2.2s cubic-bezier(.22, .7, .25, 1) forwards; }
+    .ecg-note { display: flex; align-items: flex-start; gap: 7px; margin: 10px 18px 0; color: #7f7180; font-size: 10px; line-height: 1.5; }
+    .ecg-note svg { width: 14px; height: 14px; flex: 0 0 auto; margin-top: 1px; color: #b16b7e; }
+    .ecg-caption { margin-left: auto; color: #a397a2; white-space: nowrap; }
+
+    .lower-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, 1fr); gap: 14px; margin-top: 14px; }
+    .devices-panel, .activity-panel { padding-bottom: 12px; }
+    .device-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 14px 16px 0; }
+    .device-card { display: flex; align-items: center; gap: 9px; padding: 10px; border: 1px solid #edf1f3; border-radius: 9px; }
+    .device-icon { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border-radius: 8px; color: #6489dc; background: #eff3ff; }
+    .device-icon svg { width: 15px; height: 15px; }
+    .device-name { overflow: hidden; color: #53677a; font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+    .device-status { display: flex; align-items: center; gap: 5px; margin-top: 4px; color: #199083; font-size: 9px; }
+    .device-status.offline { color: #c48a29; }
+    .device-status i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    .device-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 13px 16px 0; padding-top: 10px; border-top: 1px solid #f0f3f5; }
+    .controller-status { color: #7d8d9c; font-size: 9px; }
+    .controller-status strong { color: #41566a; font-weight: 650; }
+    .simulate-button { min-height: 28px; padding: 0 9px; border: 1px solid #dde6e8; border-radius: 7px; color: #4a6575; background: #fff; font-size: 9px; font-weight: 650; transition: .15s ease; }
+    .simulate-button:hover { border-color: #9accc7; color: var(--teal-dark); background: #f3fbfa; }
+    .activity-list { display: grid; gap: 11px; padding: 14px 17px 2px; }
+    .activity-item { display: flex; align-items: flex-start; gap: 9px; }
+    .activity-dot { width: 7px; height: 7px; flex: 0 0 auto; margin-top: 4px; border-radius: 50%; background: #5daea2; box-shadow: 0 0 0 3px #eaf6f3; }
+    .activity-copy { color: #586d7f; font-size: 10px; line-height: 1.45; }
+    .activity-time { display: block; margin-top: 3px; color: #a0acb6; font-size: 9px; }
+
+    .safety-note { display: flex; align-items: flex-start; gap: 9px; margin-top: 15px; padding: 11px 13px; border: 1px solid #f0e5c9; border-radius: 9px; color: #806b43; background: #fffaf0; font-size: 10px; line-height: 1.55; }
+    .safety-note svg { width: 15px; height: 15px; flex: 0 0 auto; margin-top: 1px; color: #c19034; }
+    .safety-note strong { color: #735a2d; }
+    .toast { position: fixed; right: 22px; bottom: 22px; z-index: 8; max-width: min(390px, calc(100vw - 32px)); padding: 12px 15px; border: 1px solid #cce8e3; border-radius: 10px; color: #276c66; background: #f4fcfa; box-shadow: 0 12px 35px rgba(29, 68, 74, .15); font-size: 12px; opacity: 0; pointer-events: none; transform: translateY(8px); transition: .2s ease; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .mobile-menu { display: none; }
+
+    @media (min-width: 1500px) { .main { padding-top: 34px; } .chart-wrap { height: 225px; } }
+    @media (max-width: 1080px) {
+      .sidebar { width: 205px; }
+      .main { width: calc(100% - 205px); margin-left: 205px; padding-right: 22px; padding-left: 22px; }
+      .content-grid { grid-template-columns: minmax(0, 1.5fr) minmax(260px, .9fr); }
+      .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .metric-card { padding-right: 12px; padding-left: 12px; }
+    }
+    @media (max-width: 820px) {
+      .sidebar { width: 64px; align-items: center; padding: 20px 8px 14px; }
+      .brand { padding: 0 0 28px; }
+      .brand > div:not(.brand-mark), .nav-label, .nav-link span, .nav-count, .help-card, .profile > div:not(.avatar) { display: none; }
+      .nav { width: 100%; }
+      .nav-link { justify-content: center; padding: 0; }
+      .nav-link svg { width: 18px; height: 18px; }
+      .profile { justify-content: center; width: 100%; margin-top: 14px; padding: 13px 0 0; }
+      .main { width: calc(100% - 64px); margin-left: 64px; }
+      .patient-banner { align-items: flex-start; flex-direction: column; }
+      .patient-tags { width: 100%; flex-wrap: wrap; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .content-grid, .lower-grid { grid-template-columns: minmax(0, 1fr); }
+      .risk-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .risk-row { flex-wrap: wrap; }
+      .risk-name { min-width: calc(100% - 38px); }
+      .risk-level { margin-left: 37px; }
+      .risk-track { margin-left: auto; }
+    }
+    @media (max-width: 560px) {
+      .main { padding: 17px 13px 25px; }
+      .topbar { margin-bottom: 20px; }
+      .top-actions { gap: 6px; }
+      .page-heading { align-items: flex-start; flex-direction: column; margin-bottom: 15px; }
+      .heading-tools { width: 100%; }
+      .heading-tools .select-wrap { flex: 1; }
+      .heading-tools .select-wrap select { width: 100%; }
+      .patient-banner { align-items: flex-start; flex-direction: column; padding: 13px; }
+      .patient-tags { width: 100%; flex-wrap: wrap; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+      .metric-card { padding: 12px; }
+      .metric-value { font-size: 24px; }
+      .chart-wrap { height: 170px; }
+      .chart-legend { gap: 9px; }
+      .legend-item { font-size: 9px; }
+      .risk-list { grid-template-columns: 1fr; }
+      .risk-row { flex-wrap: nowrap; }
+      .risk-name { min-width: 0; }
+      .risk-level { margin-left: 0; }
+      .risk-track { margin-left: 0; }
+      .device-list { grid-template-columns: 1fr 1fr; }
+      .ecg-note { flex-wrap: wrap; }
+      .ecg-caption { margin-left: 21px; }
+      .date-chip { display: none; }
+      .demo-pill { padding: 7px 8px; font-size: 9px; }
+      .simulation-control { width: 34px; justify-content: center; padding: 0; }
+      .simulation-control span { display: none; }
+    }
+    @keyframes heart-beat { 0%, 35%, 55%, 100% { transform: scale(1); } 42% { transform: scale(1.2); } 48% { transform: scale(1.04); } }
+    @keyframes oxygen-ripple { 0% { opacity: .55; transform: scale(.8); } 85%, 100% { opacity: 0; transform: scale(1.55); } }
+    @keyframes oxygen-float { 0%, 100% { transform: translateY(1px); filter: drop-shadow(0 0 0 rgba(103, 136, 229, 0)); } 50% { transform: translateY(-1px); filter: drop-shadow(0 1px 3px rgba(103, 136, 229, .3)); } }
+    @keyframes gentle-breathe { 0%, 100% { transform: scale(.96); } 50% { transform: scale(1.06); } }
+    @keyframes status-pulse { 0% { box-shadow: 0 0 0 0 rgba(24, 169, 153, .22); } 75%, 100% { box-shadow: 0 0 0 5px rgba(24, 169, 153, 0); } }
+    @keyframes card-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes reading-update { 0% { color: var(--teal); opacity: .6; transform: translateY(2px); } 100% { color: var(--ink); opacity: 1; transform: translateY(0); } }
+    @keyframes trend-reveal { to { stroke-dashoffset: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+      .trend-line { stroke-dashoffset: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand" href="#overview" aria-label="NeoGuardian home">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.2 19.2 6v5.5c0 4.5-2.9 7.7-7.2 9.3-4.3-1.6-7.2-4.8-7.2-9.3V6L12 3.2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M7.7 12h2.6l1.5-3 2.1 6 1.3-3h1.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div><div class="brand-name">Neo<span>Guardian</span></div><div class="brand-caption">Neonatal care</div></div>
+      </a>
+      <div class="nav-label">Workspace</div>
+      <nav class="nav">
+        <a class="nav-link active" href="#overview" aria-current="page"><svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7"/></svg><span>Overview</span></a>
+        <a class="nav-link" href="#patient"><svg viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3.2" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 19.5c.6-3 2.5-4.6 5.5-4.6s4.9 1.6 5.5 4.6M16 5.3a3 3 0 0 1 0 5.8M16.4 15c2.4.3 3.7 1.8 4.1 4.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Patients</span><span class="nav-count">2</span></a>
+        <a class="nav-link" href="#devices"><svg viewBox="0 0 24 24" fill="none"><rect x="5" y="4" width="14" height="16" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M9 8h6M9 12h6M9 16h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Devices</span></a>
+        <a class="nav-link" href="#risk"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5v17M5 8h14M5.5 8l-3 6h6l-3-6ZM18.5 8l-3 6h6l-3-6ZM8.5 20.5h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Risk insights</span></a>
+        <a class="nav-link" href="#ecg"><svg viewBox="0 0 24 24" fill="none"><path d="M3 12h4l2.2-5.5 4 11L16 12h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ECG preview</span></a>
+        <a class="nav-link" href="#activity"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12h3l2-6 4 12 2-6h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Activity</span></a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="help-card"><p class="help-card-title">Prototype preview</p><p>All readings on this screen are simulated for demonstration.</p><a class="help-link" href="#disclaimer">About this demo →</a></div>
+        <div class="profile"><div class="avatar" aria-hidden="true">DC</div><div><div class="profile-name">Demo Clinician</div><div class="profile-role">NICU care team</div></div></div>
+      </div>
+    </aside>
+
+    <main class="main" id="overview">
+      <header class="topbar">
+        <div class="crumbs">Workspace <span aria-hidden="true">/</span> <strong>NICU overview</strong></div>
+        <div class="top-actions">
+          <div class="demo-pill"><span class="demo-dot"></span> DEMO ENVIRONMENT</div>
+          <button class="simulation-control" id="simulation-toggle" type="button" aria-label="Pause demo simulation" aria-pressed="true" title="Pause changing demo values">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg><span>Pause demo</span>
+          </button>
+          <button class="icon-button" type="button" aria-label="Demo notifications" title="No new demo notifications">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <section class="page-heading" aria-labelledby="page-title">
+        <div><div class="eyebrow">Neonatal intensive care</div><h1 id="page-title">Patient overview</h1><p class="subtitle">A unified view of your connected monitoring prototype.</p></div>
+        <div class="heading-tools">
+          <div class="select-wrap"><select id="patient-select" aria-label="Choose demo patient"><option value="04">Demo patient 04</option><option value="05">Demo patient 05</option></select></div>
+          <div class="date-chip"><svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5" width="17" height="15" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M7.5 3.5v3M16.5 3.5v3M4 9.5h16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span id="today-date">Today</span></div>
+        </div>
+      </section>
+
+      <section class="patient-banner" id="patient" aria-label="Selected demo patient">
+        <div class="patient-main">
+          <div class="baby-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6"/><path d="M8.8 10.1h.1m6.2 0h.1M9.6 14c.7.8 1.5 1.2 2.4 1.2s1.7-.4 2.4-1.2M8.6 6.7 7.4 4.8m6.7 1.8 1.2-1.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div>
+          <div><div class="patient-name" id="patient-name">Demo patient 04</div><div class="patient-meta" id="patient-meta">32 weeks + 4 days gestational age <span aria-hidden="true">·</span> Day 18</div></div>
+        </div>
+        <div class="patient-tags"><span class="soft-tag" id="bed-label">Bed NICU-04</span><span class="soft-tag">6 demo channels</span><span class="soft-tag connected-tag"><span></span>Simulation active</span></div>
+      </section>
+
+      <section class="metrics" aria-label="Simulated vital signs">
+        <article class="metric-card"><div class="metric-top"><div class="metric-label">Heart rate</div><div class="metric-icon heart"><svg viewBox="0 0 24 24" fill="none"><path d="M20.2 8.8c0 4.2-8.2 10.1-8.2 10.1S3.8 13 3.8 8.8a4.2 4.2 0 0 1 7.4-2.7l.8 1 .8-1a4.2 4.2 0 0 1 7.4 2.7Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></div></div><div class="metric-reading"><span class="metric-value" id="hr-value">142</span><span class="metric-unit">bpm</span></div><div class="metric-foot"><span class="metric-state"><svg viewBox="0 0 12 12" fill="none"><path d="m2 6 2.5 2.5L10 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Within demo range</span><span>· simulated</span></div></article>
+        <article class="metric-card"><div class="metric-top"><div class="metric-label">Oxygen saturation</div><div class="metric-icon oxygen"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5s6 6.5 6 11a6 6 0 1 1-12 0c0-4.5 6-11 6-11Z" stroke="currentColor" stroke-width="1.7"/><path d="M9 15h1.5l1-2.5 1.5 5 1-2.5h1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div><div class="metric-reading"><span class="metric-value" id="spo2-value">96</span><span class="metric-unit">%</span></div><div class="metric-foot"><span class="metric-state"><svg viewBox="0 0 12 12" fill="none"><path d="m2 6 2.5 2.5L10 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Within demo range</span><span>· simulated</span></div></article>
+        <article class="metric-card"><div class="metric-top"><div class="metric-label">Temperature</div><div class="metric-icon temp"><svg viewBox="0 0 24 24" fill="none"><path d="M14 14.8V5a3 3 0 0 0-6 0v9.8a5 5 0 1 0 6 0Z" stroke="currentColor" stroke-width="1.7"/><path d="M11 8v9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div></div><div class="metric-reading"><span class="metric-value" id="temp-value">36.8</span><span class="metric-unit">°C</span></div><div class="metric-foot"><span class="metric-state"><svg viewBox="0 0 12 12" fill="none"><path d="m2 6 2.5 2.5L10 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Within demo range</span><span>· simulated</span></div></article>
+        <article class="metric-card"><div class="metric-top"><div class="metric-label">Respiratory rate</div><div class="metric-icon breath"><svg viewBox="0 0 24 24" fill="none"><path d="M12 4v7M12 11c-2-3-5-3-6.5-.5C4 13 5 18 9 19c2 .5 3-1 3-4m0-4c2-3 5-3 6.5-.5C20 13 19 18 15 19c-2 .5-3-1-3-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div><div class="metric-reading"><span class="metric-value" id="resp-value">42</span><span class="metric-unit">/min</span></div><div class="metric-foot"><span class="metric-state"><svg viewBox="0 0 12 12" fill="none"><path d="m2 6 2.5 2.5L10 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Within demo range</span><span>· simulated</span></div></article>
+        <article class="metric-card"><div class="metric-top"><div class="metric-label">Weight</div><div class="metric-icon weight"><svg viewBox="0 0 24 24" fill="none"><path d="M5 8h14l-2 11H7L5 8ZM9 8V5h6v3M8 12h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div><div class="metric-reading"><span class="metric-value" id="weight-value">1.84</span><span class="metric-unit">kg</span></div><div class="metric-foot"><span>HX711 sample</span><span>· simulated</span></div></article>
+      </section>
+
+      <div class="content-grid">
+        <section class="panel chart-panel" aria-labelledby="chart-title">
+          <div class="panel-head"><div><h2 class="panel-title" id="chart-title">Vital signs trend</h2><p class="panel-subtitle">Illustrative waveform · values are simulated</p></div><div class="select-wrap"><select class="range-select" id="range-select" aria-label="Trend time range"><option value="6">Last 6 hours</option><option value="12">Last 12 hours</option><option value="24" selected>Last 24 hours</option></select></div></div>
+          <div class="chart-legend"><div class="legend-item"><span class="legend-line" style="background:#e58291"></span>Heart rate</div><div class="legend-item"><span class="legend-line" style="background:#728fea"></span>SpO₂</div><div class="legend-item"><span class="legend-line" style="background:#e3aa50"></span>Temperature</div></div>
+          <div class="chart-wrap"><svg id="trend-chart" viewBox="0 0 720 205" role="img" aria-label="Illustrative trend chart of simulated vital signs"></svg></div>
+          <div class="chart-footer"><span id="chart-range-label">12:00 AM — Now</span><span class="chart-status"><span></span><span id="simulation-status" aria-live="polite">Simulated values · update every 3 sec</span></span></div>
+        </section>
+
+        <section class="panel risk-panel" id="risk" aria-labelledby="risk-title">
+          <div class="panel-head"><div><div class="risk-headline"><h2 class="panel-title" id="risk-title">Risk insights</h2><span class="prototype-label">Prototype</span></div><p class="panel-subtitle">Illustrative output · not a validated model</p></div></div>
+          <p class="risk-intro">Concept preview only. These sample labels do not represent a clinical assessment.</p>
+          <div class="risk-list">
+            <div class="risk-row"><div class="risk-symbol" aria-hidden="true">A</div><div class="risk-name">Apnea of prematurity</div><div class="risk-level">Low</div><div class="risk-track"><div class="risk-fill" style="width:24%"></div></div></div>
+            <div class="risk-row"><div class="risk-symbol" aria-hidden="true">S</div><div class="risk-name">Neonatal sepsis</div><div class="risk-level monitor">Monitor</div><div class="risk-track"><div class="risk-fill monitor" style="width:48%"></div></div></div>
+            <div class="risk-row"><div class="risk-symbol" aria-hidden="true">R</div><div class="risk-name">Respiratory distress</div><div class="risk-level">Low</div><div class="risk-track"><div class="risk-fill" style="width:19%"></div></div></div>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel ecg-panel" id="ecg" aria-labelledby="ecg-title">
+        <div class="panel-head"><div><div class="ecg-heading"><h2 class="panel-title" id="ecg-title">ECG waveform preview</h2><span class="ecg-input-badge">NO ECG SENSOR INPUT</span></div><p class="panel-subtitle">Generic ECG-style illustration · not a patient recording</p></div></div>
+        <div class="ecg-wrap"><svg id="ecg-chart" viewBox="0 0 960 150" role="img" aria-label="Synthetic ECG-style illustration; no ECG sensor input is connected"></svg></div>
+        <div class="ecg-note"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5 21 20H3l9-16.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 9v4.5m0 3h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>The current hardware list has no ECG sensor. This synthetic graphic is only a UI preview and does not show measured ECG data.</span><span class="ecg-caption">Illustration only · not for clinical use</span></div>
+      </section>
+
+      <div class="lower-grid">
+        <section class="panel devices-panel" id="devices" aria-labelledby="devices-title">
+          <div class="panel-head"><div><h2 class="panel-title" id="devices-title">Connected devices</h2><p class="panel-subtitle">Sensor and controller status · simulated</p></div><span class="soft-tag connected-tag"><span></span>4 sensor modules</span></div>
+          <div class="device-list">
+            <div class="device-card"><div class="device-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M20 8.8c0 4-8 9.6-8 9.6S4 12.8 4 8.8a4 4 0 0 1 7-2.6l1 1.1 1-1.1a4 4 0 0 1 7 2.6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></div><div><div class="device-name">MAX30102 · HR / SpO₂</div><div class="device-status"><i></i>Connected</div></div></div>
+            <div class="device-card"><div class="device-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M14 14.8V5a3 3 0 0 0-6 0v9.8a5 5 0 1 0 6 0Z" stroke="currentColor" stroke-width="1.6"/><path d="M11 8v9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div><div><div class="device-name">DS18B20 · Temperature</div><div class="device-status"><i></i>Connected</div></div></div>
+            <div class="device-card"><div class="device-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12h3l2-6 4 12 2-6h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="device-name">Sound sensor · Breathing</div><div class="device-status"><i></i>Connected</div></div></div>
+            <div class="device-card"><div class="device-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M5 8h14l-2 11H7L5 8ZM9 8V5h6v3M8 12h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="device-name">HX711 · Weight sensor</div><div class="device-status"><i></i>Connected</div></div></div>
+          </div>
+          <div class="device-footer"><div class="controller-status">Active controller: <strong id="controller-name">Primary ESP32</strong></div><button class="simulate-button" id="failover-button" type="button">Simulate failover</button></div>
+        </section>
+        <section class="panel activity-panel" id="activity" aria-labelledby="activity-title">
+          <div class="panel-head"><div><h2 class="panel-title" id="activity-title">Recent activity</h2><p class="panel-subtitle">Sample events in this demo session</p></div></div>
+          <div class="activity-list" id="activity-list">
+            <div class="activity-item"><span class="activity-dot"></span><div class="activity-copy">Demo session started<span class="activity-time">Just now · simulated</span></div></div>
+            <div class="activity-item"><span class="activity-dot"></span><div class="activity-copy">All four sensor modules reporting<span class="activity-time">2 min ago · simulated</span></div></div>
+            <div class="activity-item"><span class="activity-dot"></span><div class="activity-copy">Primary controller active<span class="activity-time">5 min ago · simulated</span></div></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="safety-note" id="disclaimer" role="note">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5 21 20H3l9-16.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 9v4.5m0 3h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <div><strong>Academic prototype — demonstration only.</strong> All readings, trends, connectivity states, and risk labels are synthetic UI examples. This prototype is not clinically validated or intended for diagnosis, treatment, or patient monitoring. Always rely on approved medical devices and qualified clinical judgment.</div>
+      </div>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const demoPatients = {
+        "04": { label: "Demo patient 04", gestation: "32 weeks + 4 days gestational age", day: "Day 18", bed: "Bed NICU-04", hr: "142", spo2: "96", temp: "36.8", resp: "42", weight: "1.84" },
+        "05": { label: "Demo patient 05", gestation: "30 weeks + 2 days gestational age", day: "Day 11", bed: "Bed NICU-05", hr: "148", spo2: "95", temp: "36.7", resp: "40", weight: "1.52" }
+      };
+      const chart = document.getElementById("trend-chart");
+      const ecgChart = document.getElementById("ecg-chart");
+      const palette = ["#e58291", "#728fea", "#e3aa50"];
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let onBackup = false;
+      let simulationPaused = false;
+      let simulationTick = 0;
+      let simulationInterval = null;
+      let toastTimer;
+
+      function drawChart(hours) {
+        const w = 720;
+        const h = 205;
+        const left = 37;
+        const right = 10;
+        const top = 14;
+        const bottom = 25;
+        const plotW = w - left - right;
+        const plotH = h - top - bottom;
+        const count = 44;
+        const labels = hours === "6" ? ["6h ago", "4h ago", "2h ago", "Now"] : hours === "12" ? ["12h ago", "8h ago", "4h ago", "Now"] : ["12 AM", "6 AM", "12 PM", "6 PM", "Now"];
+        const lines = [];
+        for (let i = 0; i < 4; i++) {
+          const y = top + (plotH / 3) * i;
+          lines.push('<line x1="' + left + '" y1="' + y + '" x2="' + (w - right) + '" y2="' + y + '" stroke="#edf1f4" stroke-width="1" stroke-dasharray="3 5"/>');
+        }
+        const series = [
+          { base: 0.39, a: 0.11, b: 0.035, f: 3.8, phase: .2 },
+          { base: 0.61, a: 0.07, b: 0.025, f: 4.8, phase: 1.2 },
+          { base: 0.79, a: 0.035, b: 0.018, f: 3.2, phase: 2.1 }
+        ];
+        const paths = series.map(function (s, n) {
+          let d = "";
+          for (let i = 0; i < count; i++) {
+            const x = left + (plotW * i / (count - 1));
+            const wave = Math.sin(i / s.f + s.phase) * s.a + Math.sin(i / 1.8 + s.phase) * s.b;
+            const y = top + plotH * Math.min(.93, Math.max(.07, s.base + wave));
+            d += (i === 0 ? "M" : "L") + x.toFixed(1) + " " + y.toFixed(1) + " ";
+          }
+          return '<path id="trend-line-' + n + '" class="trend-line trend-line-' + n + '" d="' + d + '" fill="none" stroke="' + palette[n] + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity=".92"/>';
+        });
+        const markers = reducedMotion ? "" : series.map(function (s, n) {
+          const duration = 7 + n * 1.4;
+          return '<circle class="trend-marker-halo" r="6" fill="' + palette[n] + '" aria-hidden="true"><animateMotion dur="' + duration + 's" repeatCount="indefinite"><mpath href="#trend-line-' + n + '"/></animateMotion></circle><circle r="2.5" fill="' + palette[n] + '" stroke="#fff" stroke-width="1.5" aria-hidden="true"><animateMotion dur="' + duration + 's" repeatCount="indefinite"><mpath href="#trend-line-' + n + '"/></animateMotion></circle>';
+        }).join("");
+        const axis = labels.map(function (label, i) {
+          const x = left + plotW * i / (labels.length - 1);
+          const anchor = i === 0 ? "start" : i === labels.length - 1 ? "end" : "middle";
+          return '<text x="' + x.toFixed(1) + '" y="' + (h - 5) + '" text-anchor="' + anchor + '" fill="#9aa7b2" font-size="9" font-family="system-ui,sans-serif">' + label + '</text>';
+        });
+        chart.innerHTML = lines.join("") + paths.join("") + markers + axis.join("");
+        chart.setAttribute("aria-label", "Illustrative simulated heart-rate, oxygen-saturation, and temperature trends for the last " + hours + " hours");
+        document.getElementById("chart-range-label").textContent = hours === "24" ? "12:00 AM — Now" : "Last " + hours + " hours — Now";
+      }
+
+      function drawEcgPreview() {
+        const beat = [[0, 0], [13, 0], [18, -2], [22, -5], [26, 0], [40, 0], [45, 7], [50, -46], [56, 48], [62, -7], [67, 0], [91, 0], [101, -5], [111, -13], [121, -15], [131, -9], [139, 0], [160, 0]];
+        let path = "";
+        for (let cycle = 0; cycle < 6; cycle++) {
+          beat.forEach(function (point, index) {
+            const x = cycle * 160 + point[0];
+            const y = 75 + point[1];
+            path += (cycle === 0 && index === 0 ? "M" : "L") + x + " " + y + " ";
+          });
+        }
+        const marker = reducedMotion ? "" : '<circle r="7" fill="#c96f89" opacity=".14" aria-hidden="true"><animateMotion dur="7s" repeatCount="indefinite"><mpath href="#ecg-line"/></animateMotion></circle><circle r="2.8" fill="#c96f89" stroke="#fff" stroke-width="1.5" aria-hidden="true"><animateMotion dur="7s" repeatCount="indefinite"><mpath href="#ecg-line"/></animateMotion></circle>';
+        ecgChart.innerHTML = '<path id="ecg-line" class="ecg-line" d="' + path + '" pathLength="1000" fill="none" stroke="#c96f89" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>' + marker;
+      }
+
+      function updateDemoReadings() {
+        if (simulationPaused) return;
+        simulationTick += 1;
+        const patient = demoPatients[document.getElementById("patient-select").value];
+        const tick = simulationTick;
+        const swing = tick % 2 === 0 ? 1 : -1;
+        setDemoValue("hr-value", String(Math.round(Number(patient.hr) + Math.sin(tick * .82) * 3 + Math.sin(tick * .31))));
+        setDemoValue("spo2-value", String(Number(patient.spo2) + swing));
+        setDemoValue("temp-value", (Number(patient.temp) + .1 * swing).toFixed(1));
+        setDemoValue("resp-value", String(Math.round(Number(patient.resp) + Math.sin(tick * .63) + swing)));
+        setDemoValue("weight-value", (Number(patient.weight) + .01 * swing).toFixed(2));
+      }
+
+      function setDemoValue(id, value) {
+        const element = document.getElementById(id);
+        if (element.textContent === value) return;
+        element.textContent = value;
+        element.classList.remove("reading-update");
+        void element.offsetWidth;
+        element.classList.add("reading-update");
+      }
+
+      function updateBannerStatus() {
+        const status = document.querySelector(".patient-tags .connected-tag");
+        const label = onBackup ? "Backup controller · simulated" : simulationPaused ? "Simulation paused" : "Simulation active";
+        status.innerHTML = "<span></span>" + label;
+      }
+
+      function setSimulationPaused(paused) {
+        simulationPaused = paused;
+        document.body.classList.toggle("simulation-paused", paused);
+        updateBannerStatus();
+        document.getElementById("simulation-status").textContent = paused ? "Simulation paused" : "Simulated values · update every 3 sec";
+        const button = document.getElementById("simulation-toggle");
+        button.setAttribute("aria-pressed", String(!paused));
+        button.setAttribute("aria-label", paused ? "Resume demo simulation" : "Pause demo simulation");
+        button.title = paused ? "Resume changing demo values" : "Pause changing demo values";
+        button.innerHTML = paused
+          ? '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 3v10l8-5-8-5z"/></svg><span>Resume demo</span>'
+          : '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg><span>Pause demo</span>';
+        [chart, ecgChart].forEach(function (svg) {
+          if (paused && typeof svg.pauseAnimations === "function") svg.pauseAnimations();
+          if (!paused && typeof svg.unpauseAnimations === "function") svg.unpauseAnimations();
+        });
+        if (paused) {
+          window.clearInterval(simulationInterval);
+          simulationInterval = null;
+        } else {
+          updateDemoReadings();
+          window.clearInterval(simulationInterval);
+          simulationInterval = window.setInterval(updateDemoReadings, 3000);
+        }
+      }
+
+      function showToast(message) {
+        const toast = document.getElementById("toast");
+        toast.textContent = message;
+        toast.classList.add("show");
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(function () { toast.classList.remove("show"); }, 3400);
+      }
+
+      document.getElementById("patient-select").addEventListener("change", function (event) {
+        const patient = demoPatients[event.target.value];
+        document.getElementById("patient-name").textContent = patient.label;
+        document.getElementById("patient-meta").innerHTML = patient.gestation + ' <span aria-hidden="true">·</span> ' + patient.day;
+        document.getElementById("bed-label").textContent = patient.bed;
+        document.getElementById("hr-value").textContent = patient.hr;
+        document.getElementById("spo2-value").textContent = patient.spo2;
+        document.getElementById("temp-value").textContent = patient.temp;
+        document.getElementById("resp-value").textContent = patient.resp;
+        document.getElementById("weight-value").textContent = patient.weight;
+        simulationTick = 0;
+        if (!simulationPaused) updateDemoReadings();
+        showToast(patient.label + " selected · sample values updated.");
+      });
+
+      document.getElementById("range-select").addEventListener("change", function (event) {
+        drawChart(event.target.value);
+      });
+
+      document.getElementById("simulation-toggle").addEventListener("click", function () {
+        setSimulationPaused(!simulationPaused);
+      });
+
+      document.getElementById("failover-button").addEventListener("click", function (event) {
+        onBackup = !onBackup;
+        document.getElementById("controller-name").textContent = onBackup ? "Backup ESP32 (simulated)" : "Primary ESP32";
+        event.target.textContent = onBackup ? "Restore primary" : "Simulate failover";
+        updateBannerStatus();
+        const activity = document.getElementById("activity-list");
+        const item = document.createElement("div");
+        item.className = "activity-item";
+        const dot = document.createElement("span");
+        dot.className = "activity-dot";
+        const copy = document.createElement("div");
+        copy.className = "activity-copy";
+        copy.textContent = onBackup ? "Demo failover: backup controller selected" : "Demo recovery: primary controller restored";
+        const time = document.createElement("span");
+        time.className = "activity-time";
+        time.textContent = "Just now · simulated interaction";
+        copy.appendChild(time);
+        item.appendChild(dot);
+        item.appendChild(copy);
+        activity.prepend(item);
+        showToast(onBackup ? "Demo only: switched display to the backup ESP32." : "Demo only: primary ESP32 display restored.");
+      });
+
+      const today = new Date();
+      document.getElementById("today-date").textContent = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(today);
+      drawChart("24");
+      drawEcgPreview();
+      updateDemoReadings();
+      simulationInterval = window.setInterval(updateDemoReadings, 3000);
+    }());
+  </script>
+</body>
+</html>
